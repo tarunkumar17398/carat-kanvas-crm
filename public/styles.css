@@ -10,3 +10,5 @@
 .wa-event time{font-size:11px;color:var(--muted)}.wa-message{background:#e9f0e8;border-color:#cfdfd2}.wa-status{background:#f9f8f3}
 .wa-text{white-space:pre-wrap;line-height:1.5;font-size:14px}.wa-error{color:var(--error);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
 @media(max-width:880px){.inbox-grid{grid-template-columns:1fr}.wa-timeline{max-height:none}}
+
+.wa-sample-row{display:grid;gap:6px;width:100%;border-top:1px solid var(--line);padding-top:9px;justify-items:start}.wa-outgoing{background:#f5ecd7;justify-self:end;max-width:85%;min-width:220px}.wa-message{justify-self:start;max-width:85%;min-width:180px}.wa-outgoing .pill{justify-self:end}

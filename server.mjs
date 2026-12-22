@@ -100,9 +100,10 @@ export function createApp({url,key,origin,secure=true,fetcher=fetch}){
         const base="/rest/v1/sales_whatsapp_events?lead_id=eq."+encodeURIComponent(id)+
           "&select=event_key,message_id,event_type,phone,status,message_text,error_code,error_detail,event_at";
         const events=await upstream(base+"&order=event_at.desc,event_key.desc&limit=100",{token});
-        const sampleStatuses=typeof lead.sample_message_id==="string"&&lead.sample_message_id.startsWith("wamid.")?
-          await upstream(base+"&event_type=eq.status&message_id=eq."+encodeURIComponent(lead.sample_message_id)+
-            "&order=event_at.desc,event_key.desc&limit=100",{token}):[];
+        const sampleStatuses=(await Promise.all([lead.sample_message_id,lead.sample_2_message_id]
+          .filter(id=>typeof id==="string"&&id.startsWith("wamid."))
+          .map(id=>upstream(base+"&event_type=eq.status&message_id=eq."+encodeURIComponent(id)+
+            "&order=event_at.desc,event_key.desc&limit=100",{token})))).flat();
         return json(res,200,{lead_id:id,events,sample_statuses:sampleStatuses});
       }
       const leadMatch=p.match(/^\/api\/leads\/(CK-\d+)$/);

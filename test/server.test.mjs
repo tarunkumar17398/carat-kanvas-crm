@@ -4,7 +4,7 @@ import {once} from "node:events";
 import {createApp} from "../server.mjs";
 const origin="http://crm.test";
 test("standalone CRM server protects data, handles admin lead updates and private sample upload",async()=>{
- const row={id:"CK-001",shop_name:"Test jewellery",town:"Test",phone:"+919876543210",call_outcome:"pending",call_eligible:false,eligibility_note:"",do_not_contact:false,sample_consent:false,consent_note:"",trial_started_at:null,first_card_delivered_at:null,paid_at:null,sample_message_id:"wamid.test"};
+ const row={id:"CK-001",shop_name:"Test jewellery",town:"Test",phone:"+919876543210",call_outcome:"pending",call_eligible:false,eligibility_note:"",do_not_contact:false,sample_consent:false,consent_note:"",trial_started_at:null,first_card_delivered_at:null,paid_at:null,sample_message_id:"wamid.test",sample_2_message_id:"wamid.second"};
  let image=null;
  const mock=async(url,opts)=>{
   const p=url.pathname,token=opts.headers.Authorization;
@@ -23,9 +23,9 @@ test("standalone CRM server protects data, handles admin lead updates and privat
     assert.equal(url.searchParams.get("limit"),"100");
     const status={event_key:"status:wamid.test:failed:1",message_id:"wamid.test",event_type:"status",status:"failed",error_code:"131049",event_at:"2026-12-22T12:00:00Z"};
     if(url.searchParams.has("message_id")){
-      assert.equal(url.searchParams.get("message_id"),"eq.wamid.test");
+      assert.ok(["eq.wamid.test","eq.wamid.second"].includes(url.searchParams.get("message_id")));
       assert.equal(url.searchParams.get("event_type"),"eq.status");
-      return Response.json([status]);
+      return Response.json([url.searchParams.get("message_id")==="eq.wamid.second"?{...status,message_id:"wamid.second",status:"delivered"}:status]);
     }
     return Response.json([status,{event_key:"incoming:wamid.in",message_id:"wamid.in",event_type:"incoming",message_text:"Please send samples",event_at:"2026-12-22T12:01:00Z"}]);
   }
@@ -54,7 +54,7 @@ test("standalone CRM server protects data, handles admin lead updates and privat
   assert.equal((await get("/api/leads")).status,200);
   const inbox=await get("/api/whatsapp/CK-001");assert.equal(inbox.status,200);
   const inboxData=await inbox.json();assert.equal(inboxData.lead_id,"CK-001");
-  assert.equal(inboxData.events.length,2);assert.equal(inboxData.sample_statuses[0].status,"failed");
+  assert.equal(inboxData.events.length,2);assert.equal(inboxData.sample_statuses[0].status,"failed");assert.equal(inboxData.sample_statuses[1].message_id,"wamid.second");assert.equal(inboxData.sample_statuses[1].status,"delivered");
   assert.equal((await request("/api/whatsapp/CK-001",{method:"POST",headers:{Cookie:cookie,Origin:origin}})).status,404);
   assert.equal((await patch({call_eligible:true})).status,400);
   assert.equal((await patch({sample_sent_at:new Date().toISOString()})).status,400);

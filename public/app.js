@@ -67,18 +67,31 @@ function inbox(){
   const events=Array.isArray(data?.events)?data.events:[];
   const statuses=Array.isArray(data?.sample_statuses)?data.sample_statuses:[];
   const result=sampleResult(lead,statuses);
+  const second=sampleResult({sample_message_id:lead.sample_2_message_id,sample_sent_at:lead.sample_2_sent_at,sample_delivery_state:lead.sample_2_delivery_state},statuses);
+  const sampleStatus=(slot,r)=>'<div class="wa-sample-row"><small>Sample '+slot+'</small><span class="pill '+r.tone+'">'+esc(r.label)+'</span>'+(r.event?'<small>'+esc(fmt(r.event.event_at))+'</small>':'')+(r.event?.error_code||r.event?.error_detail?'<p class="wa-error">'+esc([r.event.error_code,r.event.error_detail].filter(Boolean).join(" · "))+'</p>':'')+'</div>';
+  const sampleCards=[1,2].flatMap(slot=>{
+    const id=slot===1?lead.sample_message_id:lead.sample_2_message_id;
+    const at=slot===1?lead.sample_sent_at:lead.sample_2_sent_at;
+    if(!id||!at)return [];
+    return [{event_key:"sample:"+slot,event_type:"sample",message_id:id,event_at:at,slot}];
+  });
+  const timeline=[...events.filter(e=>e.event_type!=="status"||![lead.sample_message_id,lead.sample_2_message_id].includes(e.message_id)),...sampleCards].sort((a,b)=>Date.parse(a.event_at)-Date.parse(b.event_at));
   const replies=events.filter(e=>e.event_type==="incoming");
   const label={incoming:"Incoming",outgoing:"Outgoing",status:"Delivery event"};
   const eventCard=e=>{
+    if(e.event_type==="sample"){
+      const r=e.slot===1?result:second;
+      return '<article class="wa-event wa-outgoing"><div class="row between"><small>Outgoing · Sample '+e.slot+'</small><time>'+esc(fmt(e.event_at))+'</time></div><p>Personalised rate card</p><span class="pill '+r.tone+'">'+esc(r.label)+'</span></article>';
+    }
     const isStatus=e.event_type==="status";
     return '<article class="wa-event '+(isStatus?'wa-status':'wa-message')+'"><div class="row between"><small>'+esc(label[e.event_type]??e.event_type)+'</small><time>'+esc(fmt(e.event_at))+'</time></div>'+
       (isStatus?'<div class="row"><span class="pill '+(e.status==="failed"?"danger":e.status==="read"||e.status==="delivered"?"good":"")+'">'+esc(e.status??"Unknown")+'</span>'+(e.message_id!==lead.sample_message_id?'<small>Other message ID</small>':'')+'</div>':'<p class="wa-text">'+esc(e.message_text||"[No text]")+'</p>')+
       (e.error_code||e.error_detail?'<p class="wa-error">'+esc([e.error_code,e.error_detail].filter(Boolean).join(" · "))+'</p>':'')+'</article>';
   };
   const sorted=[...state.leads].sort((a,b)=>a.id.localeCompare(b.id));
-  return '<div class="inbox-grid"><section class="panel inbox-list"><h2>Jewellery conversations</h2><label>Choose a lead<select id="inbox-lead">'+sorted.map(l=>'<option value="'+esc(l.id)+'" '+(l.id===lead.id?'selected':'')+'>'+esc(l.shop_name)+' · '+esc(l.id)+'</option>').join("")+'</select></label><div class="wa-summary"><small>Sample delivery</small><span class="pill '+result.tone+'">'+esc(result.label)+'</span>'+(result.event?'<small>'+esc(fmt(result.event.event_at))+'</small>':'')+(result.event?.error_code||result.event?.error_detail?'<p class="wa-error">'+esc([result.event.error_code,result.event.error_detail].filter(Boolean).join(" · "))+'</p>':'')+'<small>'+esc(replies.length)+' incoming messages in recent history</small></div><button class="secondary" data-open="'+esc(lead.id)+'">Open lead details</button><p class="smalltext muted">Read-only inbox. Only recorded events are shown; submitting a message does not prove delivery.</p></section>'+
+  return '<div class="inbox-grid"><section class="panel inbox-list"><h2>Jewellery conversations</h2><label>Choose a lead<select id="inbox-lead">'+sorted.map(l=>'<option value="'+esc(l.id)+'" '+(l.id===lead.id?'selected':'')+'>'+esc(l.shop_name)+' · '+esc(l.id)+'</option>').join("")+'</select></label><div class="wa-summary"><small>Sample delivery</small>'+sampleStatus(1,result)+sampleStatus(2,second)+'<small>'+esc(replies.length)+' incoming messages in recent history</small></div><button class="secondary" data-open="'+esc(lead.id)+'">Open lead details</button><p class="smalltext muted">Read-only inbox. Sample statuses are matched to each individual message.</p></section>'+
     '<section class="panel inbox-thread"><div class="row between"><div><h2>'+esc(lead.shop_name)+'</h2><small>'+esc(lead.id)+' · '+esc(lead.phone)+'</small></div><button id="inbox-refresh" class="secondary" '+(state.inboxBusy?'disabled':'')+'>Refresh messages</button></div>'+
-    (state.inboxBusy?'<p class="empty">Loading messages…</p>':state.inboxError?'<p class="wa-error" role="alert">'+esc(state.inboxError)+'</p>':events.length?'<small>Latest '+events.length+' events (up to 100)</small><div class="wa-timeline">'+events.map(eventCard).join("")+'</div>':'<p class="empty">No recorded messages yet. Wait for a new signed webhook event and refresh.</p>')+
+    (state.inboxBusy?'<p class="empty">Loading messages…</p>':state.inboxError?'<p class="wa-error" role="alert">'+esc(state.inboxError)+'</p>':timeline.length?'<small>Conversation · latest recorded activity</small><div class="wa-timeline">'+timeline.map(eventCard).join("")+'</div>':'<p class="empty">No recorded messages yet. Wait for a new signed webhook event and refresh.</p>')+
     '</section></div>';
 }
 function render(){

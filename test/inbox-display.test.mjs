@@ -21,3 +21,9 @@ test("out-of-order status events cannot regress confirmed delivery",()=>{
   assert.equal(ctx.sampleResult(lead,[event("sent"),event("delivered")]).label,"Delivered");
   assert.equal(ctx.sampleResult(lead,[event("failed"),event("read")]).label,"Read");
 });
+
+test("second sample is independent of first",()=>{
+ const statuses=[event("read"),event("failed","wamid.second")];
+ assert.equal(ctx.sampleResult(lead,statuses).label,"Read");
+ assert.equal(ctx.sampleResult({sample_message_id:"wamid.second"},statuses).label,"Failed");
+});
