@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sales CRM · Carat & Kanvas</title><link rel="stylesheet" href="/styles.css"><script type="module" src="/app.js"></script></head>
+<body>
+<section id="login" class="login">
+  <div class="login-card"><div class="brand"><span class="brand-mark">CK</span><div>Carat &amp; Kanvas<small>Sales workspace</small></div></div>
+  <h1>Welcome back.</h1><p>Sign in with your existing administrator account.</p>
+  <form id="login-form"><label>Email<input type="email" name="email" autocomplete="username" required></label><label>Password<input type="password" name="password" autocomplete="current-password" required></label><button class="primary" type="submit">Sign in</button><p id="login-error" role="alert" class="error"></p></form></div>
+</section>
+<div id="workspace" class="shell" hidden>
+  <aside class="sidebar"><div class="brand"><span class="brand-mark">CK</span><div>Carat &amp; Kanvas<small>Sales CRM</small></div></div>
+    <nav aria-label="Workspace"><button data-view="overview" class="active">Overview</button><button data-view="leads">Jewellery leads</button><button data-view="campaigns">Campaigns</button></nav>
+    <div class="sidebar-footer"><span class="dot"></span> Private admin workspace</div>
+  </aside>
+  <main><header><div><p class="eyebrow">Sales workspace</p><h1 id="page-title">Overview</h1></div><div class="header-actions"><button id="reload" class="secondary">Refresh</button><button id="logout" class="secondary">Sign out</button></div></header>
+  <div id="status" role="status" class="notice" hidden></div><div id="content"></div></main>
+</div>
+<dialog id="details"><div id="detail-content"></div></dialog>
+</body></html>
