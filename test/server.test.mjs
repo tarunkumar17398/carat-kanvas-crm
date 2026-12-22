@@ -4,7 +4,7 @@ import {once} from "node:events";
 import {createApp} from "../server.mjs";
 const origin="http://crm.test";
 test("standalone CRM server protects data, handles admin lead updates and private sample upload",async()=>{
- const row={id:"CK-001",shop_name:"Test jewellery",town:"Test",phone:"+919876543210",call_outcome:"pending",call_eligible:false,eligibility_note:"",do_not_contact:false,sample_consent:false,consent_note:"",trial_started_at:null,first_card_delivered_at:null,paid_at:null};
+ const row={id:"CK-001",shop_name:"Test jewellery",town:"Test",phone:"+919876543210",call_outcome:"pending",call_eligible:false,eligibility_note:"",do_not_contact:false,sample_consent:false,consent_note:"",trial_started_at:null,first_card_delivered_at:null,paid_at:null,sample_message_id:"wamid.test"};
  let image=null;
  const mock=async(url,opts)=>{
   const p=url.pathname,token=opts.headers.Authorization;
@@ -17,6 +17,17 @@ test("standalone CRM server protects data, handles admin lead updates and privat
   if(p==="/rest/v1/sales_leads"){
     if(opts.method==="PATCH"){Object.assign(row,JSON.parse(opts.payload||opts.body));return Response.json([row]);}
     return Response.json([row]);
+  }
+  if(p==="/rest/v1/sales_whatsapp_events"){
+    assert.equal(url.searchParams.get("lead_id"),"eq.CK-001");
+    assert.equal(url.searchParams.get("limit"),"100");
+    const status={event_key:"status:wamid.test:failed:1",message_id:"wamid.test",event_type:"status",status:"failed",error_code:"131049",event_at:"2026-12-22T12:00:00Z"};
+    if(url.searchParams.has("message_id")){
+      assert.equal(url.searchParams.get("message_id"),"eq.wamid.test");
+      assert.equal(url.searchParams.get("event_type"),"eq.status");
+      return Response.json([status]);
+    }
+    return Response.json([status,{event_key:"incoming:wamid.in",message_id:"wamid.in",event_type:"incoming",message_text:"Please send samples",event_at:"2026-12-22T12:01:00Z"}]);
   }
   if(p==="/storage/v1/object/sales-samples/CK-001/sample_1.jpg"){image=opts.body;return Response.json({Key:"sales-samples/CK-001/sample_1.jpg"});}
   if(p==="/storage/v1/object/authenticated/sales-samples/CK-001/sample_1.jpg"){return new Response(image,{headers:{"Content-Type":"image/jpeg"}});}
@@ -32,6 +43,7 @@ test("standalone CRM server protects data, handles admin lead updates and privat
   assert.equal((await request("/")).status,200);
   assert.equal((await request("/app.js")).status,200);
   assert.equal((await request("/api/leads")).status,401);
+  assert.equal((await request("/api/whatsapp/CK-001")).status,401);
   assert.equal((await post("/api/login",{email:"user@test.in",password:"secret"})).status,403);
   assert.equal((await post("/api/login",{email:"admin@test.in",password:"secret"},null,"http://evil.test")).status,403);
   const login=await post("/api/login",{email:"admin@test.in",password:"secret"});
@@ -40,6 +52,10 @@ test("standalone CRM server protects data, handles admin lead updates and privat
   const get=p=>request(p,{headers:{Cookie:cookie}});
   const patch=data=>request("/api/leads/CK-001",{method:"PATCH",headers:{Cookie:cookie,Origin:origin,"Content-Type":"application/json"},body:JSON.stringify(data)});
   assert.equal((await get("/api/leads")).status,200);
+  const inbox=await get("/api/whatsapp/CK-001");assert.equal(inbox.status,200);
+  const inboxData=await inbox.json();assert.equal(inboxData.lead_id,"CK-001");
+  assert.equal(inboxData.events.length,2);assert.equal(inboxData.sample_statuses[0].status,"failed");
+  assert.equal((await request("/api/whatsapp/CK-001",{method:"POST",headers:{Cookie:cookie,Origin:origin}})).status,404);
   assert.equal((await patch({call_eligible:true})).status,400);
   assert.equal((await patch({sample_sent_at:new Date().toISOString()})).status,400);
   assert.equal((await patch({first_card_delivered_at:new Date().toISOString()})).status,400);
@@ -54,6 +70,7 @@ test("standalone CRM server protects data, handles admin lead updates and privat
   assert.equal((await request("/api/samples/CK-001/1")).status,401);
   assert.equal((await post("/api/logout",{},cookie)).status,200);
   assert.equal((await get("/api/leads")).status,401);
+  assert.equal((await get("/api/whatsapp/CK-001")).status,401);
  }finally{server.close();await once(server,"close");}
 });
 test("refuses privileged keys",()=>{assert.throws(()=>createApp({url:"https://test.supabase.co",key:"sb_secret_test",origin}),/service role/);});
